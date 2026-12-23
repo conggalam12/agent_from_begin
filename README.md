@@ -1,0 +1,154 @@
+# Học làm Agent từ con số 0
+
+## Agent là gì?
+
+**Model (LLM)** chỉ biết đọc chữ và viết chữ. Nó không biết cửa hàng của bạn còn bao nhiêu áo.
+
+**Agent = Model + Tool + Vòng lặp**
+
+| Thành phần | Ví dụ đời thường | Trong code |
+|---|---|---|
+| Model | Bộ não: nghĩ xem cần làm gì | `call_ollama` trong `agent.py` |
+| Tool | Tay chân: tra kho, tính tiền | 3 hàm trong `server.py` |
+| Vòng lặp | Làm xong một việc thì nghĩ tiếp | `run_agent` trong `agent.py` |
+| `messages` | Cuốn sổ ghi nhớ | một list trong Python |
+
+Điều quan trọng nhất: **model không tự chạy tool**. Nó chỉ nói "tôi muốn gọi hàm này với tham số này". Code của bạn mới là người chạy, rồi báo kết quả lại.
+
+## Sơ đồ
+
+```text
+  Bạn  <-->  agent.py  <-->  Ollama (model)
+                |
+                |  MCP
+                v
+             server.py (tool)
+```
+
+**MCP** là một "ổ cắm chuẩn" để nối agent với tool. Tool nằm ở chương trình riêng, nên agent khác cũng dùng lại được.
+
+## Cài đặt
+
+### Bước 1: Cài thư viện Python (cần Python 3.10 trở lên)
+
+```powershell
+pip install "mcp>=2" ollama
+```
+
+### Bước 2: Chạy thử không cần model
+
+```powershell
+python agent.py --demo
+```
+
+`--demo` dùng một model **giả** trả lời theo kịch bản. Tool vẫn chạy thật. Đây là cách dễ nhất để nhìn vòng lặp.
+
+### Bước 3: Cài Ollama để dùng model thật
+
+Tải và cài Ollama tại <https://ollama.com/download>, rồi mở terminal mới và tải model (khoảng 4–5 GB):
+
+```powershell
+ollama pull qwen2.5:7b
+```
+
+### Bước 4: Chat với agent
+
+```powershell
+python agent.py
+```
+
+Gõ câu hỏi, ví dụ `Áo sơ mi size L còn không?`. Nhấn Enter khi để trống để thoát.
+
+**Máy yếu?** Tải model nhỏ hơn (`ollama pull llama3.2`), rồi sửa dòng `MODEL = ...` ở đầu `agent.py`. Model nhỏ hay chọn sai tool hơn. Model phải [hỗ trợ tool](https://ollama.com/search?c=tools).
+
+## Khi chạy thì chuyện gì xảy ra?
+
+### 1. Khởi động
+
+1. `agent.py` tự chạy `server.py` (bạn không cần mở server riêng).
+2. Agent hỏi server: "Bạn có tool gì?" (`list_tools`).
+3. Server trả về tên, mô tả và tham số của 3 tool.
+4. Agent tạo `messages`, ban đầu chỉ có lời dặn (`system`).
+
+### 2. Bạn đặt câu hỏi
+
+> Mua 2 áo sơ mi size M thì còn hàng không, hết bao nhiêu tiền?
+
+Câu hỏi được thêm vào `messages`, rồi vòng lặp bắt đầu.
+
+### 3. Vòng lặp
+
+Mỗi vòng gồm 3 việc:
+
+```text
+SUY NGHĨ  -> gửi messages + danh sách tool cho model
+HÀNH ĐỘNG -> nếu model xin gọi tool, code chạy tool đó
+QUAN SÁT  -> ghi kết quả vào messages, quay lại SUY NGHĨ
+```
+
+Với câu hỏi trên:
+
+| Vòng | Model quyết định | Kết quả nhận được |
+|---|---|---|
+| 1 | gọi `search_products("áo sơ mi")` | áo mã số 2, giá 320000 |
+| 2 | gọi `check_stock(2, "M")` | còn 2 chiếc |
+| 3 | gọi `calculate_total(2, 2)` | tổng 640000 |
+| 4 | đủ thông tin, **trả lời** | thoát vòng lặp |
+
+Model thật có thể đi theo thứ tự khác, hoặc gọi nhiều tool trong một vòng.
+
+### 4. Khi nào vòng lặp dừng?
+
+- Model trả lời mà **không** xin gọi tool nữa, hoặc
+- Đã chạy đủ `MAX_STEPS` vòng (phòng trường hợp model lặp mãi).
+
+### 5. Có 2 vòng lặp lồng nhau
+
+```text
+Vòng chat (trong main):        mỗi lượt = 1 câu hỏi của bạn
+  └─ Vòng agent (run_agent):   mỗi lượt = 1 lần hỏi model
+```
+
+`messages` được giữ qua các câu hỏi, nên bạn hỏi tiếp "còn size L thì sao?" agent vẫn hiểu đang nói về áo nào.
+
+## `messages` trông như thế nào?
+
+Sau vòng 1, cuốn sổ ghi nhớ có dạng:
+
+```python
+[
+    {"role": "system", "content": "Bạn là trợ lý bán hàng..."},
+    {"role": "user", "content": "Mua 2 áo sơ mi size M..."},
+    {"role": "assistant", "content": "", "tool_calls": [...]},           # model xin gọi tool
+    {"role": "tool", "tool_name": "search_products", "content": "..."},  # kết quả tool
+]
+```
+
+Model không tự nhớ gì cả. Mỗi vòng, ta gửi lại **toàn bộ** list này.
+
+## Đọc code theo thứ tự nào?
+
+1. `server.py`: tool chỉ là hàm Python có thêm `@mcp.tool()`.
+2. `agent.py`, phần 1: `call_ollama`, gọi model.
+3. `agent.py`, phần 2: `run_agent`, **phần quan trọng nhất**.
+4. `agent.py`, phần 3: `main`, ghép mọi thứ lại.
+
+`async` / `await` xuất hiện vì thư viện MCP yêu cầu. Cứ hiểu `await` là "đợi việc này làm xong rồi chạy tiếp".
+
+## Bài tập (từ dễ đến khó)
+
+1. Thêm một sản phẩm mới vào `PRODUCTS` rồi hỏi agent về nó.
+2. Đặt `MAX_STEPS = 2`, chạy `--demo` và xem chuyện gì xảy ra.
+3. Thêm tool `list_sizes(product_id)` vào `server.py`. Không cần sửa `agent.py`, agent tự thấy tool mới.
+4. Thêm `print(messages)` trong `run_agent` để xem cuốn sổ dài dần ra.
+5. Sửa mô tả của `check_stock` thành câu mơ hồ, xem model thật chọn tool kém đi thế nào.
+
+## Lỗi hay gặp
+
+| Lỗi | Cách sửa |
+|---|---|
+| `No module named 'mcp'` | Chạy lại Bước 1 |
+| `ollama` không được nhận diện | Cài Ollama rồi mở terminal mới |
+| `Failed to connect to Ollama` | Mở ứng dụng Ollama |
+| `model ... not found` | `ollama pull <tên model>` |
+| `does not support tools` | Đổi sang model hỗ trợ tool |
