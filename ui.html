@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trợ lý bán hàng</title>
+<link rel="icon" href="data:,">
+<style>
+  /* Đổi màu giao diện ở đây */
+  :root {
+    --bg: #dcebfb;          /* nền khung chat */
+    --sidebar: #0d3b66;     /* nền thanh bên */
+    --sidebar-hover: #17507f;
+    --primary: #1565c0;     /* nút, tin nhắn của bạn */
+    --card: #ffffff;        /* ô nhập, thẻ */
+    --text: #10263b;
+    --muted: #48627b;
+    --line: #aecbe8;
+    --error: #a61b1b;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; height: 100vh; height: 100dvh; display: flex; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font: 16px/1.6 "Segoe UI", system-ui, sans-serif;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:disabled { cursor: default; opacity: .45; }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+  /* Thanh bên: danh sách cuộc trò chuyện */
+  #sidebar {
+    width: 260px; flex-shrink: 0; display: flex; flex-direction: column;
+    padding: 12px; background: var(--sidebar); color: #fff;
+  }
+  #sidebar :focus-visible { outline-color: #fff; }
+  #new-chat {
+    padding: 10px 12px; text-align: left; border: 1px solid #5d86ab; border-radius: 10px;
+  }
+  #new-chat:hover, .chat-row:hover, .chat-row.active { background: var(--sidebar-hover); }
+  #chat-list { flex: 1; margin-top: 12px; overflow-y: auto; }
+  .chat-row { display: flex; border-radius: 10px; }
+  .chat-row .open {
+    flex: 1; min-width: 0; padding: 8px 12px; text-align: left; font-size: 14px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .chat-row .delete { padding: 0 12px; color: #b9d3ea; }
+  .chat-row .delete:hover { color: #fff; }
+
+  /* Khung chat */
+  #main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 8px; padding: 12px 16px; }
+  #menu { display: none; font-size: 20px; padding: 0 8px; }
+  #model { font-weight: 600; }
+  #messages { flex: 1; overflow-y: auto; padding: 16px; }
+  .column { max-width: 760px; margin: 0 auto; }
+
+  .user {
+    width: fit-content; max-width: 80%; margin: 0 0 24px auto; padding: 10px 16px;
+    background: var(--primary); color: #fff; border-radius: 20px;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .assistant { margin-bottom: 28px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .assistant code { padding: 1px 5px; background: #c5dcf3; border-radius: 5px; font-size: 14px; }
+  .thinking { color: var(--muted); animation: blink 1.4s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .4; } }
+  @media (prefers-reduced-motion: reduce) { .thinking { animation: none; } }
+  .error { margin-bottom: 24px; color: var(--error); overflow-wrap: anywhere; }
+
+  /* Các bước gọi tool */
+  details { margin-bottom: 10px; color: var(--muted); font-size: 14px; }
+  summary { cursor: pointer; width: fit-content; }
+  .step {
+    margin-top: 8px; padding: 8px 12px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px;
+    font-family: Consolas, monospace; font-size: 13px; overflow-wrap: anywhere;
+  }
+  .step b { color: var(--primary); }
+
+  /* Màn hình lúc chưa có tin nhắn */
+  #welcome { padding-top: 18vh; text-align: center; }
+  #welcome h1 { margin: 0 0 24px; font-size: 28px; font-weight: 600; text-wrap: balance; }
+  #suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  #suggestions button {
+    padding: 8px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    font-size: 14px;
+  }
+  #suggestions button:hover { border-color: var(--primary); }
+
+  /* Ô nhập */
+  form { padding: 8px 16px 20px; }
+  .box {
+    display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 8px 20px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 26px;
+  }
+  .box:focus-within { border-color: var(--primary); }
+  textarea {
+    flex: 1; min-width: 0; max-height: 180px; padding: 6px 0; resize: none;
+    border: 0; outline: 0; background: none; color: inherit; font: inherit;
+  }
+  textarea:focus-visible { outline: 0; }  /* đã có viền ở .box */
+  textarea::placeholder { color: var(--muted); }
+  #send {
+    width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%;
+    background: var(--primary); color: #fff; font-size: 18px; line-height: 1;
+  }
+
+  /* Điện thoại: thanh bên ẩn, bấm ☰ để mở */
+  @media (max-width: 700px) {
+    #menu { display: block; }
+    #sidebar { display: none; position: fixed; inset: 0 auto 0 0; z-index: 1; }
+    body.show-sidebar #sidebar { display: flex; box-shadow: 0 0 0 100vw rgb(5 25 45 / .5); }
+  }
+</style>
+</head>
+<body>
+
+<nav id="sidebar" aria-label="Cuộc trò chuyện">
+  <button id="new-chat">+ Cuộc trò chuyện mới</button>
+  <div id="chat-list"></div>
+</nav>
+
+<main id="main">
+  <header>
+    <button id="menu" aria-label="Mở danh sách trò chuyện">☰</button>
+    <span id="model"></span>
+  </header>
+  <div id="messages" aria-live="polite"></div>
+  <form id="form">
+    <div class="box column">
+      <textarea id="input" rows="1" placeholder="Hỏi về sản phẩm, tồn kho, giá tiền" aria-label="Câu hỏi"></textarea>
+      <button id="send" aria-label="Gửi">↑</button>
+    </div>
+  </form>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+// ---------- 1. Dữ liệu ----------
+// Mỗi cuộc trò chuyện: { id, messages }. Lưu trong trình duyệt nên tải lại trang không mất.
+let chats = JSON.parse(localStorage.getItem("chats") || "[]");
+let current = chats[0] || newChat();
+let waiting = false;   // đang chờ agent trả lời?
+let errorText = "";
+let suggestions = ["Áo sơ mi size L còn không?", "Có những loại áo nào?", "Mua 2 quần jean size 30 hết bao nhiêu?"];
+
+function newChat() {
+  return { id: Date.now(), messages: [] };
+}
+
+function save() {
+  localStorage.setItem("chats", JSON.stringify(chats));
+}
+
+// ---------- 2. Vẽ giao diện ----------
+// Tạo một thẻ HTML. Dùng textContent nên chữ từ model không thể chèn mã HTML vào trang.
+function add(parent, tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text) element.textContent = text;
+  parent.append(element);
+  return element;
+}
+
+// Model hay viết **chữ đậm** và `code`, nên đổi hai kiểu này cho dễ đọc
+function addAnswer(parent, text) {
+  const box = add(parent, "div", "assistant");
+  for (const part of text.split(/(\*\*.+?\*\*|`[^`\n]+`)/)) {
+    if (/^\*\*.+\*\*$/.test(part)) add(box, "strong", "", part.slice(2, -2));
+    else if (/^`.+`$/.test(part)) add(box, "code", "", part.slice(1, -1));
+    else box.append(part);
+  }
+}
+
+function drawSidebar() {
+  $("chat-list").replaceChildren();
+  for (const chat of chats) {
+    const title = chat.messages[0].content;
+    const row = add($("chat-list"), "div", "chat-row" + (chat === current ? " active" : ""));
+
+    const open = add(row, "button", "open", title);
+    open.disabled = waiting;
+    open.onclick = () => openChat(chat);
+
+    const remove = add(row, "button", "delete", "×");
+    remove.disabled = waiting;
+    remove.setAttribute("aria-label", "Xóa: " + title);
+    remove.onclick = () => {
+      if (!confirm("Xóa cuộc trò chuyện này?")) return;
+      chats = chats.filter((c) => c !== chat);
+      save();
+      if (chat === current) openChat(newChat()); else draw();
+    };
+  }
+}
+
+function drawMessages() {
+  $("messages").replaceChildren();
+  const column = add($("messages"), "div", "column");
+
+  if (current.messages.length === 0) {
+    const welcome = add(column, "div");
+    welcome.id = "welcome";
+    add(welcome, "h1", "", "Bạn muốn tìm sản phẩm gì?");
+    const list = add(welcome, "div");
+    list.id = "suggestions";
+    for (const text of suggestions) {
+      add(list, "button", "", text).onclick = () => send(text);
+    }
+  }
+
+  let steps = null;  // khung "Đã dùng tool" của câu trả lời đang vẽ
+  for (const message of current.messages) {
+    if (message.role === "user") {
+      add(column, "div", "user", message.content);
+      steps = null;
+    }
+    for (const call of message.tool_calls || []) {
+      if (!steps) {
+        steps = add(column, "details");
+        add(steps, "summary");
+      }
+      const step = add(steps, "div", "step");
+      add(step, "b", "", call.function.name);
+      step.append(" " + JSON.stringify(call.function.arguments));    }
+    if (message.role === "tool") add(steps, "div", "step result", "→ " + message.content.replace(/\s+/g, " "));
+    if (message.role === "assistant" && message.content) addAnswer(column, message.content);
+  }
+  // Chỉ đếm lần gọi, không đếm dòng kết quả
+  for (const box of column.querySelectorAll("details")) {
+    const count = box.querySelectorAll(".step:not(.result)").length;
+    box.firstChild.textContent = `Đã dùng tool ${count} lần`;
+  }
+
+  if (waiting) add(column, "div", "thinking", "Đang suy nghĩ…");
+  if (errorText) add(column, "div", "error", errorText).setAttribute("role", "alert");
+  $("messages").scrollTop = $("messages").scrollHeight;
+}
+
+function draw() {
+  drawSidebar();
+  drawMessages();
+  $("new-chat").disabled = waiting;
+  $("send").disabled = waiting || !$("input").value.trim();
+}
+
+function openChat(chat) {
+  current = chat;
+  errorText = "";
+  document.body.classList.remove("show-sidebar");
+  draw();
+  $("input").focus();
+}
+
+// ---------- 3. Gửi câu hỏi cho agent ----------
+async function send(text) {
+  text = text.trim();
+  if (!text || waiting) return;
+
+  current.messages.push({ role: "user", content: text });
+  if (!chats.includes(current)) chats.unshift(current);
+  setInput("");
+  waiting = true;
+  errorText = "";
+  draw();
+
+  try {
+    const response = await fetch("/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: current.messages }),  // gửi TOÀN BỘ lịch sử
+    });
+    const data = await response.json();
+    if (data.error) throw new Error(data.error);
+    current.messages.push(...data.messages);
+    save();
+  } catch (error) {
+    // Bỏ câu hỏi bị lỗi khỏi lịch sử và trả chữ về ô nhập để gửi lại
+    current.messages.pop();
+    if (current.messages.length === 0) chats = chats.filter((c) => c !== current);
+    setInput(text);
+    errorText = "Agent chưa trả lời được: " + error.message;
+  }
+  waiting = false;
+  draw();
+  $("input").focus();
+}
+
+function setInput(text) {
+  $("input").value = text;
+  resizeInput();
+}
+
+function resizeInput() {
+  $("input").style.height = "auto";
+  $("input").style.height = $("input").scrollHeight + "px";
+  $("send").disabled = waiting || !$("input").value.trim();
+}
+
+// ---------- 4. Sự kiện ----------
+$("form").onsubmit = (event) => { event.preventDefault(); send($("input").value); };
+$("input").oninput = resizeInput;
+$("input").onkeydown = (event) => {
+  // Enter để gửi, Shift+Enter để xuống dòng (isComposing: đang gõ dở tiếng Việt)
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    send($("input").value);
+  }
+};
+$("new-chat").onclick = () => openChat(newChat());
+$("menu").onclick = (event) => { event.stopPropagation(); document.body.classList.add("show-sidebar"); };
+$("main").onclick = () => document.body.classList.remove("show-sidebar");
+
+fetch("/info").then((response) => response.json()).then((info) => {
+  $("model").textContent = info.model;
+  if (info.demo) {  // model giả chỉ biết trả lời đúng một câu
+    suggestions = ["Mua 2 áo sơ mi size M thì còn hàng không, hết bao nhiêu tiền?"];
+    draw();
+  }
+});
+
+draw();
+$("input").focus();
+</script>
+</body>
+</html>

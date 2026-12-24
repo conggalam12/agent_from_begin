@@ -54,3 +54,4 @@ if __name__ == "__main__":
     # "stdio" = nói chuyện với agent qua bàn phím/màn hình ảo (stdin/stdout).
     # Vì vậy KHÔNG được print() trong file này.
     mcp.run(transport="stdio")
+  

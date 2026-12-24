@@ -31,8 +31,10 @@ def call_ollama(messages, tools):
 
 def call_fake_model(messages, tools):
     """Model giả: trả lời theo kịch bản viết sẵn, để bạn xem vòng lặp chạy."""
-    results = []  # kết quả các tool đã chạy
+    results = []  # kết quả các tool đã chạy cho câu hỏi mới nhất
     for message in messages:
+        if message["role"] == "user":
+            results = []
         if message["role"] == "tool":
             results.append(message["content"])
 
@@ -60,7 +62,8 @@ async def run_agent(call_model, mcp, tools, messages):
     """Lặp: hỏi model -> chạy tool model yêu cầu -> đưa kết quả lại cho model."""
     for step in range(1, MAX_STEPS + 1):
         # SUY NGHĨ: model đọc cả cuộc hội thoại rồi quyết định
-        reply = call_model(messages, tools)
+        # (to_thread: chạy ở luồng phụ, để giao diện web không bị đứng khi chờ model)
+        reply = await asyncio.to_thread(call_model, messages, tools)
         messages.append(reply)
 
         # Model không xin tool nữa -> đây là câu trả lời cuối, thoát vòng lặp
@@ -84,32 +87,43 @@ async def run_agent(call_model, mcp, tools, messages):
             # QUAN SÁT: ghi kết quả vào hội thoại để vòng sau model đọc được
             messages.append({"role": "tool", "tool_name": name, "content": text})
 
-    return "Xin lỗi, mình chưa xử lý được yêu cầu này."
+    answer = "Xin lỗi, mình chưa xử lý được yêu cầu này."
+    messages.append({"role": "assistant", "content": answer})
+    return answer
 
 
-# ---------- 3. Chương trình chính ----------
+# ---------- 3. Kết nối MCP ----------
+
+def connect_server():
+    """Chạy server.py và kết nối tới nó."""
+    server_file = str(Path(__file__).with_name("server.py"))
+    return Client(StdioServerParameters(command=sys.executable, args=[server_file]))
+
+
+async def get_tools(mcp):
+    """Hỏi server: "bạn có những tool nào?" rồi đổi sang định dạng Ollama hiểu."""
+    tools = []
+    for tool in (await mcp.list_tools()).tools:
+        tools.append({
+            "type": "function",
+            "function": {
+                "name": tool.name,
+                "description": tool.description,
+                "parameters": tool.input_schema,
+            },
+        })
+        print("Tool có sẵn:", tool.name)
+    return tools
+
+
+# ---------- 4. Chương trình chính (chat trong terminal) ----------
 
 async def main():
     demo = "--demo" in sys.argv
     call_model = call_fake_model if demo else call_ollama
 
-    # Chạy server.py và kết nối tới nó
-    server_file = str(Path(__file__).with_name("server.py"))
-    server = StdioServerParameters(command=sys.executable, args=[server_file])
-
-    async with Client(server) as mcp:
-        # Hỏi server: "bạn có những tool nào?" rồi đổi sang định dạng Ollama hiểu
-        tools = []
-        for tool in (await mcp.list_tools()).tools:
-            tools.append({
-                "type": "function",
-                "function": {
-                    "name": tool.name,
-                    "description": tool.description,
-                    "parameters": tool.input_schema,
-                },
-            })
-            print("Tool có sẵn:", tool.name)
+    async with connect_server() as mcp:
+        tools = await get_tools(mcp)
 
         # messages là "trí nhớ" của agent
         messages = [{"role": "system", "content": SYSTEM_PROMPT}]
