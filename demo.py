@@ -3,6 +3,9 @@
 Chỉ có "model" là giả. Tool vẫn chạy thật và đọc/ghi db.json thật.
 """
 import json
+import time
+
+THINK_SECONDS = 1  # giả vờ suy nghĩ mỗi vòng, đặt 0 để chạy nhanh
 
 
 # ---------- 1. Cách trả lời của từng demo ----------
@@ -125,6 +128,8 @@ def get_questions():
 
 def call_fake_model(messages, tools):
     """Giống call_ollama: nhận (messages, tools), trả về 1 tin nhắn."""
+    time.sleep(THINK_SECONDS)
+
     # Lấy câu hỏi mới nhất và kết quả các tool đã chạy cho câu hỏi đó
     question = ""
     results = []

@@ -85,11 +85,14 @@ Mở <http://127.0.0.1:8000>. Bỏ `--demo` để dùng model thật. Nhấn `Ct
 
 ```text
 ui.html (trình duyệt)  --câu hỏi + lịch sử-->  web.py  -->  run_agent trong agent.py
-                       <----tin nhắn mới-----
+                       <---từng bước một-----
 ```
 
 - `web.py` chỉ là "người đưa thư", vòng lặp agent vẫn là hàm `run_agent`.
-- Bấm "Đã dùng tool" trên mỗi câu trả lời để xem agent đã gọi tool gì.
+- Khi agent đang làm, bạn thấy "Đang suy nghĩ" kèm số giây và từng tool được gọi. Làm xong, khung này thu gọn lại, bấm vào để xem lại.
+- `web.py` gửi mỗi tin nhắn mới về ngay khi có, nên giao diện hiện được từng bước thật của agent.
+- Model có khả năng suy luận (ví dụ `qwen3`) thì phần suy nghĩ của nó cũng hiện trong khung này.
+- Model giả nghỉ 1 giây mỗi vòng cho dễ nhìn, sửa `THINK_SECONDS` trong `demo.py` nếu muốn nhanh hơn.
 - Lịch sử chat lưu trong trình duyệt của bạn.
 - Muốn đổi màu, sửa các dòng `--bg`, `--sidebar`, `--primary` ở đầu `ui.html`.
 
