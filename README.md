@@ -61,6 +61,24 @@ Gõ câu hỏi, ví dụ `Áo sơ mi size L còn không?`. Nhấn Enter khi đ�
 
 **Máy yếu?** Tải model nhỏ hơn (`ollama pull llama3.2`), rồi sửa dòng `MODEL = ...` ở đầu `agent.py`. Model nhỏ hay chọn sai tool hơn. Model phải [hỗ trợ tool](https://ollama.com/search?c=tools).
 
+### Bước 5: Chat bằng giao diện web
+
+```powershell
+python web.py --demo
+```
+
+Mở <http://127.0.0.1:8000>. Bỏ `--demo` để dùng model thật. Nhấn `Ctrl+C` trong terminal để tắt.
+
+```text
+ui.html (trình duyệt)  --câu hỏi + lịch sử-->  web.py  -->  run_agent trong agent.py
+                       <----tin nhắn mới-----
+```
+
+- `web.py` chỉ là "người đưa thư", vòng lặp agent vẫn là hàm `run_agent`.
+- Bấm "Đã dùng tool" trên mỗi câu trả lời để xem agent đã gọi tool gì.
+- Lịch sử chat lưu trong trình duyệt của bạn.
+- Muốn đổi màu, sửa các dòng `--bg`, `--sidebar`, `--primary` ở đầu `ui.html`.
+
 ## Khi chạy thì chuyện gì xảy ra?
 
 ### 1. Khởi động
@@ -131,7 +149,8 @@ Model không tự nhớ gì cả. Mỗi vòng, ta gửi lại **toàn bộ** lis
 1. `server.py`: tool chỉ là hàm Python có thêm `@mcp.tool()`.
 2. `agent.py`, phần 1: `call_ollama`, gọi model.
 3. `agent.py`, phần 2: `run_agent`, **phần quan trọng nhất**.
-4. `agent.py`, phần 3: `main`, ghép mọi thứ lại.
+4. `agent.py`, phần 3 và 4: kết nối MCP, rồi `main` ghép mọi thứ lại.
+5. `web.py` và `ui.html`: giao diện web (đọc sau cùng).
 
 `async` / `await` xuất hiện vì thư viện MCP yêu cầu. Cứ hiểu `await` là "đợi việc này làm xong rồi chạy tiếp".
 
