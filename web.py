@@ -15,6 +15,7 @@ from starlette.responses import FileResponse, JSONResponse
 from starlette.routing import Route
 
 import agent
+import demo
 
 DEMO = "--demo" in sys.argv
 UI_FILE = Path(__file__).with_name("ui.html")
@@ -36,7 +37,9 @@ async def home(request):
 
 async def info(request):
     """Cho giao diện biết đang dùng model nào."""
-    return JSONResponse({"model": "Model giả (demo)" if DEMO else agent.MODEL, "demo": DEMO})
+    if DEMO:
+        return JSONResponse({"model": "Model giả (demo)", "questions": demo.get_questions()})
+    return JSONResponse({"model": agent.MODEL})
 
 
 async def chat(request):
@@ -45,7 +48,7 @@ async def chat(request):
     messages = [{"role": "system", "content": agent.SYSTEM_PROMPT}] + history
     old_count = len(messages)
 
-    call_model = agent.call_fake_model if DEMO else agent.call_ollama
+    call_model = demo.call_fake_model if DEMO else agent.call_ollama
     try:
         await agent.run_agent(call_model, request.app.state.mcp, request.app.state.tools, messages)
     except Exception as error:  # ví dụ: chưa cài hoặc chưa mở Ollama

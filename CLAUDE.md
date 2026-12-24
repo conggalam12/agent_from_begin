@@ -15,7 +15,9 @@ Bỏ `--demo` để dùng model thật (cần mở Ollama và đã `ollama pull`
 
 ## Cấu trúc
 
-- `server.py`: MCP server, chứa các tool và dữ liệu sản phẩm giả.
+- `server.py`: MCP server, chứa các tool đọc/ghi `db.json`.
+- `db.json`: database, gồm `products` và `orders`.
+- `demo.py`: model giả và các kịch bản demo (`DEMOS`).
 - `agent.py`: gọi model, vòng lặp agent (`run_agent`), chat trong terminal.
 - `web.py`: web server, dùng lại các hàm của `agent.py`.
 - `ui.html`: toàn bộ giao diện (HTML, CSS, JS trong một file).
@@ -31,12 +33,14 @@ Bỏ `--demo` để dùng model thật (cần mở Ollama và đã `ollama pull`
 
 - Không dùng `print()` trong `server.py`: stdout là kênh giao tiếp MCP.
 - Thêm tool mới: chỉ cần thêm hàm có `@mcp.tool()`, kiểu tham số và docstring rõ ràng. Không phải sửa `agent.py`.
+- Chỉ `server.py` được đọc/ghi `db.json`. Tool nào ghi thì phải kiểm tra tham số trước, có lỗi thì trả về `{"error": ...}`.
+- Demo số 5 ghi thật vào `db.json`. Chạy thử xong thì khôi phục file.
 - Tin nhắn dùng định dạng của Ollama (`role`, `content`, `tool_calls`, `tool_name`).
 - Trong `ui.html`, hiển thị chữ bằng `textContent`, không dùng `innerHTML`.
 
 ## Trước khi báo xong
 
-1. Chạy `python agent.py --demo`, phải ra đủ 3 lần gọi tool và tổng 640000đ.
+1. Chạy `"1","" | python agent.py --demo` (chọn demo số 1), phải ra đủ 3 lần gọi tool và tổng 640000đ.
 2. Nếu sửa giao diện, chạy `python web.py --demo` và gửi thử một câu hỏi.
 3. Nếu đổi cách chạy hoặc thêm file, cập nhật `README.md`.
 

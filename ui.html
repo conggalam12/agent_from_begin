@@ -79,7 +79,7 @@
   .step b { color: var(--primary); }
 
   /* Màn hình lúc chưa có tin nhắn */
-  #welcome { padding-top: 18vh; text-align: center; }
+  #welcome { padding-top: 12vh; text-align: center; }
   #welcome h1 { margin: 0 0 24px; font-size: 28px; font-weight: 600; text-wrap: balance; }
   #suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
   #suggestions button {
@@ -315,8 +315,8 @@ $("main").onclick = () => document.body.classList.remove("show-sidebar");
 
 fetch("/info").then((response) => response.json()).then((info) => {
   $("model").textContent = info.model;
-  if (info.demo) {  // model giả chỉ biết trả lời đúng một câu
-    suggestions = ["Mua 2 áo sơ mi size M thì còn hàng không, hết bao nhiêu tiền?"];
+  if (info.questions) {  // model giả chỉ trả lời được các câu trong demo.py
+    suggestions = info.questions;
     draw();
   }
 });

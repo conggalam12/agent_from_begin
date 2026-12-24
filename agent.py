@@ -4,22 +4,25 @@
     python agent.py          # model thật chạy bằng Ollama
 """
 import asyncio
-import json
 import sys
 from pathlib import Path
 
 from mcp import Client, StdioServerParameters
 
+from demo import call_fake_model, get_questions
+
 MODEL = "qwen2.5:7b"  # đổi thành model bạn đã tải (model phải hỗ trợ tool)
 MAX_STEPS = 6         # số vòng tối đa, để agent không lặp mãi
 SYSTEM_PROMPT = (
     "Bạn là trợ lý bán hàng, trả lời ngắn gọn bằng tiếng Việt. "
-    "Luôn dùng tool để lấy thông tin, không tự bịa số liệu."
+    "Luôn dùng tool để lấy thông tin, không tự bịa số liệu. "
+    "Chỉ đặt hàng khi khách nói rõ muốn đặt và đã cho biết tên, sản phẩm, size, số lượng."
 )
 
 
 # ---------- 1. Gọi model ----------
-# Cả 2 hàm đều nhận (messages, tools) và trả về 1 tin nhắn dạng dict.
+# Nhận (messages, tools) và trả về 1 tin nhắn dạng dict.
+# Model giả call_fake_model (trong demo.py) cũng nhận và trả về y như vậy.
 
 def call_ollama(messages, tools):
     """Gọi model thật qua Ollama."""
@@ -27,33 +30,6 @@ def call_ollama(messages, tools):
 
     response = ollama.chat(model=MODEL, messages=messages, tools=tools)
     return response.message.model_dump(exclude_none=True)
-
-
-def call_fake_model(messages, tools):
-    """Model giả: trả lời theo kịch bản viết sẵn, để bạn xem vòng lặp chạy."""
-    results = []  # kết quả các tool đã chạy cho câu hỏi mới nhất
-    for message in messages:
-        if message["role"] == "user":
-            results = []
-        if message["role"] == "tool":
-            results.append(message["content"])
-
-    script = [
-        ("search_products", {"keyword": "áo sơ mi"}),
-        ("check_stock", {"product_id": 2, "size": "M"}),
-        ("calculate_total", {"product_id": 2, "quantity": 2}),
-    ]
-
-    if len(results) < len(script):  # còn bước chưa làm -> xin gọi tool
-        name, arguments = script[len(results)]
-        tool_call = {"function": {"name": name, "arguments": arguments}}
-        return {"role": "assistant", "content": "", "tool_calls": [tool_call]}
-
-    # đã đủ thông tin -> trả lời
-    stock = json.loads(results[1])["available"]
-    total = json.loads(results[2])["total"]
-    answer = f"Áo sơ mi xanh size M còn {stock} chiếc. Mua 2 chiếc hết {total}đ."
-    return {"role": "assistant", "content": answer}
 
 
 # ---------- 2. Vòng lặp agent ----------
@@ -128,22 +104,25 @@ async def main():
         # messages là "trí nhớ" của agent
         messages = [{"role": "system", "content": SYSTEM_PROMPT}]
 
+        if demo:
+            print("\nCác câu hỏi demo, gõ số để chọn:")
+            for number, text in enumerate(get_questions(), start=1):
+                print(f"  {number}. {text}")
+
         # Vòng lặp chat: mỗi lượt là một câu hỏi của bạn
         while True:
-            if demo:
-                question = "Mua 2 áo sơ mi size M thì còn hàng không, hết bao nhiêu tiền?"
-                print("\nBạn:", question)
-            else:
-                question = input("\nBạn (Enter để thoát): ").strip()
-                if not question:
-                    break
+            question = input("\nBạn (Enter để thoát): ").strip()
+            if not question:
+                break
+
+            # Chế độ demo: đổi số thành câu hỏi tương ứng
+            if demo and question.isdigit() and 1 <= int(question) <= len(get_questions()):
+                question = get_questions()[int(question) - 1]
+                print("Câu hỏi:", question)
 
             messages.append({"role": "user", "content": question})
             answer = await run_agent(call_model, mcp, tools, messages)
             print("Agent:", answer)
-
-            if demo:  # demo chỉ hỏi 1 câu
-                break
 
 
 if __name__ == "__main__":

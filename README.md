@@ -9,7 +9,7 @@
 | Thành phần | Ví dụ đời thường | Trong code |
 |---|---|---|
 | Model | Bộ não: nghĩ xem cần làm gì | `call_ollama` trong `agent.py` |
-| Tool | Tay chân: tra kho, tính tiền | 3 hàm trong `server.py` |
+| Tool | Tay chân: tra kho, tính tiền | các hàm trong `server.py` |
 | Vòng lặp | Làm xong một việc thì nghĩ tiếp | `run_agent` trong `agent.py` |
 | `messages` | Cuốn sổ ghi nhớ | một list trong Python |
 
@@ -22,7 +22,7 @@
                 |
                 |  MCP
                 v
-             server.py (tool)
+             server.py (tool)  <-->  db.json (dữ liệu)
 ```
 
 **MCP** là một "ổ cắm chuẩn" để nối agent với tool. Tool nằm ở chương trình riêng, nên agent khác cũng dùng lại được.
@@ -41,7 +41,21 @@ pip install "mcp>=2" ollama
 python agent.py --demo
 ```
 
-`--demo` dùng một model **giả** trả lời theo kịch bản. Tool vẫn chạy thật. Đây là cách dễ nhất để nhìn vòng lặp.
+`--demo` dùng một model **giả** trả lời theo kịch bản. Tool vẫn chạy thật và đọc/ghi `db.json` thật. Đây là cách dễ nhất để nhìn vòng lặp.
+
+Chương trình hiện danh sách câu hỏi, bạn gõ số để chọn:
+
+| Số | Demo | Xem được điều gì |
+|---|---|---|
+| 1 | Mua 2 áo sơ mi | Dùng 3 tool nối tiếp nhau |
+| 2 | Cửa hàng có gì? | Tool không cần tham số |
+| 3 | Món dưới 200 nghìn | Lọc dữ liệu theo giá |
+| 4 | Áo khoác size L | Hết hàng, gợi ý size khác |
+| 5 | Đặt áo cho Lan | **Ghi** vào database |
+| 6 | Xem đơn hàng số 1 | Đọc bảng đơn hàng |
+| 7 | Đặt 100 quần jean | Tool từ chối vì không đủ hàng |
+
+Các kịch bản nằm trong `demo.py`.
 
 ### Bước 3: Cài Ollama để dùng model thật
 
@@ -85,7 +99,7 @@ ui.html (trình duyệt)  --câu hỏi + lịch sử-->  web.py  -->  run_agent 
 
 1. `agent.py` tự chạy `server.py` (bạn không cần mở server riêng).
 2. Agent hỏi server: "Bạn có tool gì?" (`list_tools`).
-3. Server trả về tên, mô tả và tham số của 3 tool.
+3. Server trả về tên, mô tả và tham số của các tool.
 4. Agent tạo `messages`, ban đầu chỉ có lời dặn (`system`).
 
 ### 2. Bạn đặt câu hỏi
@@ -129,6 +143,30 @@ Vòng chat (trong main):        mỗi lượt = 1 câu hỏi của bạn
 
 `messages` được giữ qua các câu hỏi, nên bạn hỏi tiếp "còn size L thì sao?" agent vẫn hiểu đang nói về áo nào.
 
+## Database `db.json`
+
+Đây là một file JSON bình thường, có 2 "bảng":
+
+- `products`: sản phẩm, giá và tồn kho (`stock`) của từng size.
+- `orders`: các đơn hàng đã đặt.
+
+| Tool | Việc làm | Với database |
+|---|---|---|
+| `list_products` | liệt kê sản phẩm | đọc |
+| `search_products` | tìm theo tên | đọc |
+| `find_cheap_products` | tìm theo giá | đọc |
+| `check_stock` | xem tồn kho | đọc |
+| `calculate_total` | tính tiền | đọc |
+| `get_order` | xem đơn hàng | đọc |
+| `create_order` | đặt hàng, trừ tồn kho | **đọc và ghi** |
+
+Thử ngay: mở `db.json`, chạy demo số 5, rồi mở lại file. Áo thun trắng size M giảm 1 và có thêm một đơn trong `orders`.
+
+- Model **không** đụng trực tiếp vào `db.json`, nó chỉ làm được những gì tool cho phép.
+- `create_order` tự kiểm tra tồn kho trước khi ghi, vì model có thể đưa tham số sai.
+- Sửa tay `db.json` lúc nào cũng được, không cần khởi động lại. Muốn làm lại từ đầu thì xóa các đơn mới và sửa lại số tồn kho.
+- File JSON chỉ hợp để học. Khi có nhiều người dùng cùng lúc, hãy dùng database thật như SQLite.
+
 ## `messages` trông như thế nào?
 
 Sau vòng 1, cuốn sổ ghi nhớ có dạng:
@@ -150,15 +188,16 @@ Model không tự nhớ gì cả. Mỗi vòng, ta gửi lại **toàn bộ** lis
 2. `agent.py`, phần 1: `call_ollama`, gọi model.
 3. `agent.py`, phần 2: `run_agent`, **phần quan trọng nhất**.
 4. `agent.py`, phần 3 và 4: kết nối MCP, rồi `main` ghép mọi thứ lại.
-5. `web.py` và `ui.html`: giao diện web (đọc sau cùng).
+5. `demo.py`: các kịch bản demo và model giả.
+6. `web.py` và `ui.html`: giao diện web (đọc sau cùng).
 
 `async` / `await` xuất hiện vì thư viện MCP yêu cầu. Cứ hiểu `await` là "đợi việc này làm xong rồi chạy tiếp".
 
 ## Bài tập (từ dễ đến khó)
 
-1. Thêm một sản phẩm mới vào `PRODUCTS` rồi hỏi agent về nó.
-2. Đặt `MAX_STEPS = 2`, chạy `--demo` và xem chuyện gì xảy ra.
-3. Thêm tool `list_sizes(product_id)` vào `server.py`. Không cần sửa `agent.py`, agent tự thấy tool mới.
+1. Thêm một sản phẩm mới vào `db.json`, rồi chạy demo số 2 để thấy nó.
+2. Đặt `MAX_STEPS = 2`, chạy demo số 1 và xem chuyện gì xảy ra.
+3. Thêm tool `cancel_order(order_id)` vào `server.py`: xóa đơn và cộng lại tồn kho. Không cần sửa `agent.py`, agent tự thấy tool mới. Sau đó thêm một demo cho nó trong `demo.py`.
 4. Thêm `print(messages)` trong `run_agent` để xem cuốn sổ dài dần ra.
 5. Sửa mô tả của `check_stock` thành câu mơ hồ, xem model thật chọn tool kém đi thế nào.
 
@@ -170,4 +209,5 @@ Model không tự nhớ gì cả. Mỗi vòng, ta gửi lại **toàn bộ** lis
 | `ollama` không được nhận diện | Cài Ollama rồi mở terminal mới |
 | `Failed to connect to Ollama` | Mở ứng dụng Ollama |
 | `model ... not found` | `ollama pull <tên model>` |
+| `address already in use` / `only one usage of each socket address` | Cổng 8000 đang bận: tắt bản `web.py` cũ bằng `Ctrl+C` |
 | `does not support tools` | Đổi sang model hỗ trợ tool |
