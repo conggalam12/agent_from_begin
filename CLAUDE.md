@@ -9,6 +9,7 @@ pip install "mcp>=2" ollama   # cài thư viện
 python agent.py --demo        # chat trong terminal, model giả
 python web.py --demo          # giao diện web, http://127.0.0.1:8000
 python try_server.py          # xem kết quả thô MCP trả về
+python rag.py "câu hỏi"       # thử riêng phần tìm tài liệu
 ```
 
 Bỏ `--demo` để dùng model thật (cần mở Ollama và đã `ollama pull` model ghi ở `MODEL` trong `agent.py`).
@@ -17,6 +18,7 @@ Bỏ `--demo` để dùng model thật (cần mở Ollama và đã `ollama pull`
 
 - `server.py`: MCP server, chứa các tool đọc/ghi `db.json`.
 - `db.json`: database, gồm `products` và `orders`.
+- `rag.py`: RAG, tìm đoạn liên quan trong `docs/*.md` (chính sách, giao hàng, chọn size...).
 - `demo.py`: model giả và các kịch bản demo (`DEMOS`).
 - `agent.py`: gọi model, vòng lặp agent (`run_agent`), chat trong terminal.
 - `web.py`: web server, dùng lại các hàm của `agent.py`.
@@ -35,6 +37,8 @@ Bỏ `--demo` để dùng model thật (cần mở Ollama và đã `ollama pull`
 - Thêm tool mới: chỉ cần thêm hàm có `@mcp.tool()`, kiểu tham số và docstring rõ ràng. Không phải sửa `agent.py`.
 - Chỉ `server.py` được đọc/ghi `db.json`. Tool nào ghi thì phải kiểm tra tham số trước, có lỗi thì trả về `{"error": ...}`.
 - Demo số 5 ghi thật vào `db.json`. Chạy thử xong thì khôi phục file.
+- Số liệu (giá, tồn kho, đơn hàng) lấy bằng tool. Kiến thức dạng văn bản để trong `docs/` cho RAG, không viết vào code hay prompt.
+- RAG chạy một lần ở đầu `run_agent`, thêm một tin nhắn `system` ngay sau câu hỏi.
 - Tin nhắn dùng định dạng của Ollama (`role`, `content`, `tool_calls`, `tool_name`).
 - Trong `ui.html`, hiển thị chữ bằng `textContent`, không dùng `innerHTML`.
 

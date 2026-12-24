@@ -157,7 +157,7 @@ let current = chats[0] || newChat();
 let waiting = false;   // đang chờ agent trả lời?
 let startTime = 0;     // lúc bắt đầu suy nghĩ
 let errorText = "";
-let suggestions = ["Áo sơ mi size L còn không?", "Có những loại áo nào?", "Mua 2 quần jean size 30 hết bao nhiêu?"];
+let suggestions = ["Áo sơ mi size L còn không?", "Có những loại áo nào?", "Mua 2 quần jean size 30 hết bao nhiêu?", "Đổi trả trong mấy ngày?"];
 
 function newChat() {
   return { id: Date.now(), messages: [], seconds: {} };
@@ -219,9 +219,10 @@ function thinkingLabel() {
 }
 
 // Tiêu đề khi đã xong, ví dụ "Đã suy nghĩ 4 giây · dùng 3 tool"
-function finishedLabel(seconds, toolCount) {
+function finishedLabel(seconds, toolCount, readDocs) {
   const parts = [];
   if (seconds !== undefined) parts.push(`Đã suy nghĩ ${seconds} giây`);
+  if (readDocs) parts.push("đọc tài liệu");
   if (toolCount) parts.push(`dùng ${toolCount} tool`);
   return parts.join(" · ");
 }
@@ -231,9 +232,19 @@ function addThinking(column, messages, seconds, running, newFrom) {
   const box = add(column, "details");
   const summary = add(box, "summary");
   let toolCount = 0;
+  let readDocs = false;
 
   messages.forEach((message, index) => {
     const isNew = running && index >= newFrom ? " new" : "";
+    if (message.role === "system") {  // tài liệu RAG tìm được: bỏ câu mở đầu, hiện từng đoạn
+      readDocs = true;
+      for (const passage of message.content.split("\n\n").slice(1)) {
+        const [source, text] = passage.split(/(?<=^\[.+?\]) /);
+        const step = add(box, "div", "step" + isNew);
+        add(step, "b", "", "Tài liệu " + source);
+        step.append(" " + (text || ""));
+      }
+    }
     if (message.thinking) add(box, "div", "thought" + isNew, message.thinking);
     for (const call of message.tool_calls || []) {
       toolCount += 1;
@@ -250,7 +261,7 @@ function addThinking(column, messages, seconds, running, newFrom) {
     summary.className = "shimmer";
     summary.textContent = thinkingLabel();
   } else {
-    summary.textContent = finishedLabel(seconds, toolCount);
+    summary.textContent = finishedLabel(seconds, toolCount, readDocs);
     if (!summary.textContent) box.remove();  // chat cũ, không có gì để hiện
   }
 }

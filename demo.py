@@ -58,6 +58,17 @@ def answer_old_order(results):
     )
 
 
+# Với demo có "use_docs", phần tử cuối của results là đoạn tài liệu RAG tìm được.
+
+def answer_from_docs(results):
+    return f"Theo tài liệu của cửa hàng: {results[-1]}"
+
+
+def answer_stock_and_docs(results):
+    stock = results[1]["available"]
+    return f"Áo polo xám size L còn {stock} chiếc.\nVề đổi trả: {results[-1]}"
+
+
 # ---------- 2. Danh sách demo ----------
 # steps: các tool model giả sẽ xin gọi, mỗi vòng lặp một tool.
 # Muốn thêm demo: thêm một khối vào đây và một hàm answer_... ở trên.
@@ -113,6 +124,29 @@ DEMOS = [
         ],
         "answer": answer_new_order,
     },
+    {
+        # Demo RAG: không cần tool, câu trả lời lấy từ docs/
+        "question": "Đổi trả trong mấy ngày?",
+        "steps": [],
+        "use_docs": True,
+        "answer": answer_from_docs,
+    },
+    {
+        "question": "Phí ship ngoại tỉnh bao nhiêu?",
+        "steps": [],
+        "use_docs": True,
+        "answer": answer_from_docs,
+    },
+    {
+        # Demo RAG + TOOL: tồn kho lấy từ db.json, chính sách lấy từ docs/
+        "question": "Áo polo size L còn không, và được đổi trả trong mấy ngày?",
+        "steps": [
+            ("search_products", {"keyword": "áo polo"}),
+            ("check_stock", {"product_id": 5, "size": "L"}),
+        ],
+        "use_docs": True,
+        "answer": answer_stock_and_docs,
+    },
 ]
 
 
@@ -130,13 +164,17 @@ def call_fake_model(messages, tools):
     """Giống call_ollama: nhận (messages, tools), trả về 1 tin nhắn."""
     time.sleep(THINK_SECONDS)
 
-    # Lấy câu hỏi mới nhất và kết quả các tool đã chạy cho câu hỏi đó
+    # Lấy câu hỏi mới nhất, tài liệu RAG và kết quả các tool đã chạy cho câu hỏi đó
     question = ""
+    context = ""
     results = []
     for message in messages:
         if message["role"] == "user":
             question = message["content"]
+            context = ""
             results = []
+        if message["role"] == "system":
+            context = message["content"]
         if message["role"] == "tool":
             results.append(message["content"])
 
@@ -162,4 +200,10 @@ def call_fake_model(messages, tools):
     for result in data:
         if "error" in result:
             return {"role": "assistant", "content": f"Xin lỗi, không làm được: {result['error']}."}
+    if demo.get("use_docs"):
+        if not context:
+            return {"role": "assistant", "content": "Xin lỗi, tài liệu của cửa hàng chưa có thông tin này."}
+        # context gồm: câu mở đầu, đoạn 1, đoạn 2... (cách nhau 1 dòng trống). Lấy đoạn 1, bỏ tên file.
+        best_passage = context.split("\n\n")[1]
+        data.append(best_passage.split("] ", 1)[1])
     return {"role": "assistant", "content": demo["answer"](data)}

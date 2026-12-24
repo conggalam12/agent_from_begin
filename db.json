@@ -1,15 +1,96 @@
 {
   "products": [
-    {"id": 1, "name": "Áo thun trắng", "price": 150000, "stock": {"M": 20, "L": 0}},
-    {"id": 2, "name": "Áo sơ mi xanh", "price": 320000, "stock": {"M": 2, "L": 4}},
-    {"id": 3, "name": "Quần jean đen", "price": 450000, "stock": {"30": 3, "32": 1}},
-    {"id": 4, "name": "Áo khoác gió đỏ", "price": 550000, "stock": {"M": 6, "L": 0, "XL": 2}},
-    {"id": 5, "name": "Áo polo xám", "price": 250000, "stock": {"M": 8, "L": 5}},
-    {"id": 6, "name": "Quần short kaki", "price": 190000, "stock": {"30": 7, "32": 4}},
-    {"id": 7, "name": "Váy hoa vàng", "price": 390000, "stock": {"S": 3, "M": 2}},
-    {"id": 8, "name": "Mũ lưỡi trai đen", "price": 90000, "stock": {"FREE": 15}}
+    {
+      "id": 1,
+      "name": "Áo thun trắng",
+      "price": 150000,
+      "stock": {
+        "M": 19,
+        "L": 0
+      }
+    },
+    {
+      "id": 2,
+      "name": "Áo sơ mi xanh",
+      "price": 320000,
+      "stock": {
+        "M": 2,
+        "L": 4
+      }
+    },
+    {
+      "id": 3,
+      "name": "Quần jean đen",
+      "price": 450000,
+      "stock": {
+        "30": 3,
+        "32": 1
+      }
+    },
+    {
+      "id": 4,
+      "name": "Áo khoác gió đỏ",
+      "price": 550000,
+      "stock": {
+        "M": 6,
+        "L": 0,
+        "XL": 2
+      }
+    },
+    {
+      "id": 5,
+      "name": "Áo polo xám",
+      "price": 250000,
+      "stock": {
+        "M": 8,
+        "L": 5
+      }
+    },
+    {
+      "id": 6,
+      "name": "Quần short kaki",
+      "price": 190000,
+      "stock": {
+        "30": 7,
+        "32": 4
+      }
+    },
+    {
+      "id": 7,
+      "name": "Váy hoa vàng",
+      "price": 390000,
+      "stock": {
+        "S": 3,
+        "M": 2
+      }
+    },
+    {
+      "id": 8,
+      "name": "Mũ lưỡi trai đen",
+      "price": 90000,
+      "stock": {
+        "FREE": 15
+      }
+    }
   ],
   "orders": [
-    {"id": 1, "customer": "Minh", "product_id": 5, "product": "Áo polo xám", "size": "L", "quantity": 2, "total": 500000}
+    {
+      "id": 1,
+      "customer": "Minh",
+      "product_id": 5,
+      "product": "Áo polo xám",
+      "size": "L",
+      "quantity": 2,
+      "total": 500000
+    },
+    {
+      "id": 2,
+      "customer": "Lan",
+      "product_id": 1,
+      "product": "Áo thun trắng",
+      "size": "M",
+      "quantity": 1,
+      "total": 150000
+    }
   ]
 }

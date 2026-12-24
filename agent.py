@@ -9,13 +9,16 @@ from pathlib import Path
 
 from mcp import Client, StdioServerParameters
 
+import rag
 from demo import call_fake_model, get_questions
 
 MODEL = "qwen2.5:7b"  # đổi thành model bạn đã tải (model phải hỗ trợ tool)
 MAX_STEPS = 6         # số vòng tối đa, để agent không lặp mãi
 SYSTEM_PROMPT = (
     "Bạn là trợ lý bán hàng, trả lời ngắn gọn bằng tiếng Việt. "
-    "Luôn dùng tool để lấy thông tin, không tự bịa số liệu. "
+    "Luôn dùng tool để lấy thông tin sản phẩm, tồn kho, đơn hàng, không tự bịa số liệu. "
+    "Câu hỏi về đổi trả, giao hàng, chọn size, bảo quản: chỉ trả lời theo tài liệu của cửa hàng được cung cấp, "
+    "không có trong tài liệu thì nói là chưa có thông tin. "
     "Chỉ đặt hàng khi khách nói rõ muốn đặt và đã cho biết tên, sản phẩm, size, số lượng."
 )
 
@@ -35,7 +38,13 @@ def call_ollama(messages, tools):
 # ---------- 2. Vòng lặp agent ----------
 
 async def run_agent(call_model, mcp, tools, messages):
-    """Lặp: hỏi model -> chạy tool model yêu cầu -> đưa kết quả lại cho model."""
+    """Tìm tài liệu (RAG), rồi lặp: hỏi model -> chạy tool -> đưa kết quả lại cho model."""
+    # RAG: chạy 1 lần trước vòng lặp. Có đoạn tài liệu liên quan thì ghi vào hội thoại cho model đọc
+    question = messages[-1]["content"]
+    context = await asyncio.to_thread(rag.build_context, question)
+    if context:
+        messages.append({"role": "system", "content": context})
+
     for step in range(1, MAX_STEPS + 1):
         # SUY NGHĨ: model đọc cả cuộc hội thoại rồi quyết định
         # (to_thread: chạy ở luồng phụ, để giao diện web không bị đứng khi chờ model)

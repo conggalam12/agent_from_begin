@@ -10,6 +10,7 @@
 |---|---|---|
 | Model | Bộ não: nghĩ xem cần làm gì | `call_ollama` trong `agent.py` |
 | Tool | Tay chân: tra kho, tính tiền | các hàm trong `server.py` |
+| RAG | Mở sách tra cứu trước khi trả lời | `rag.py` và thư mục `docs/` |
 | Vòng lặp | Làm xong một việc thì nghĩ tiếp | `run_agent` trong `agent.py` |
 | `messages` | Cuốn sổ ghi nhớ | một list trong Python |
 
@@ -19,6 +20,8 @@
 
 ```text
   Bạn  <-->  agent.py  <-->  Ollama (model)
+                |
+                +--->  rag.py  <-->  docs/ (tài liệu)
                 |
                 |  MCP
                 v
@@ -54,6 +57,9 @@ Chương trình hiện danh sách câu hỏi, bạn gõ số để chọn:
 | 5 | Đặt áo cho Lan | **Ghi** vào database |
 | 6 | Xem đơn hàng số 1 | Đọc bảng đơn hàng |
 | 7 | Đặt 100 quần jean | Tool từ chối vì không đủ hàng |
+| 8 | Đổi trả trong mấy ngày? | **RAG**, không cần tool |
+| 9 | Phí ship ngoại tỉnh | RAG |
+| 10 | Áo polo và đổi trả | RAG **và** tool cùng lúc |
 
 Các kịch bản nằm trong `demo.py`.
 
@@ -109,7 +115,7 @@ ui.html (trình duyệt)  --câu hỏi + lịch sử-->  web.py  -->  run_agent 
 
 > Mua 2 áo sơ mi size M thì còn hàng không, hết bao nhiêu tiền?
 
-Câu hỏi được thêm vào `messages`, rồi vòng lặp bắt đầu.
+Câu hỏi được thêm vào `messages`. RAG tìm tài liệu liên quan (câu này không có), rồi vòng lặp bắt đầu.
 
 ### 3. Vòng lặp
 
@@ -170,6 +176,48 @@ Thử ngay: mở `db.json`, chạy demo số 5, rồi mở lại file. Áo thun 
 - Sửa tay `db.json` lúc nào cũng được, không cần khởi động lại. Muốn làm lại từ đầu thì xóa các đơn mới và sửa lại số tồn kho.
 - File JSON chỉ hợp để học. Khi có nhiều người dùng cùng lúc, hãy dùng database thật như SQLite.
 
+## RAG: cho agent đọc tài liệu
+
+Tool lấy được **số liệu** trong `db.json`. Còn câu hỏi như "đổi trả trong mấy ngày?" thì câu trả lời nằm trong **văn bản**. RAG giúp agent đọc văn bản đó.
+
+**RAG = tìm đoạn tài liệu liên quan, rồi đưa cho model đọc trước khi trả lời.** Giống như cho học sinh mở sách đúng trang khi làm bài.
+
+Toàn bộ nằm trong `rag.py`, gồm 3 bước:
+
+| Bước | Hàm | Việc làm |
+|---|---|---|
+| 1. Cắt | `load_chunks` | Cắt các file trong `docs/` thành từng đoạn nhỏ |
+| 2. Tìm | `search` | Chấm điểm từng đoạn, lấy tối đa 2 đoạn điểm cao nhất |
+| 3. Ghép | `build_context` | Ghép các đoạn thành một tin nhắn đưa vào `messages` |
+
+Chạy thử riêng phần tìm kiếm:
+
+```powershell
+python rag.py "Phí ship bao nhiêu?"
+```
+
+### RAG khác tool ở chỗ nào?
+
+| | Tool | RAG |
+|---|---|---|
+| Dữ liệu | Số liệu trong `db.json` | Văn bản trong `docs/` |
+| Ai quyết định dùng? | Model xin gọi | Code tự tìm trước mỗi câu hỏi |
+| Khi nào chạy? | Trong vòng lặp, có thể nhiều lần | Một lần, trước vòng lặp |
+| Ví dụ | Áo polo size L còn mấy chiếc? | Được đổi trả trong mấy ngày? |
+
+Demo số 10 dùng cả hai trong một câu hỏi.
+
+### Thêm tài liệu của bạn
+
+Tạo file `.md` mới trong `docs/`: dòng đầu là tiêu đề (`# ...`), các đoạn cách nhau một dòng trống. Không cần sửa code hay khởi động lại.
+
+### Hai cách tìm
+
+- **Theo từ giống nhau** (mặc định): không cần cài gì. Nhược điểm: hỏi "gửi lại hàng" sẽ không ra đoạn "đổi trả", và đôi khi lấy nhầm đoạn chỉ vì trùng từ (thử demo số 4).
+- **Theo ý nghĩa** (embedding): hiểu được các từ gần nghĩa. Cần Ollama, chạy `ollama pull bge-m3`, rồi đổi `USE_EMBEDDING = True` trong `rag.py`.
+
+Lấy nhầm hoặc bỏ sót đoạn thì chỉnh `MIN_WORD_SCORE` (hoặc `MIN_EMBEDDING_SCORE`).
+
 ## `messages` trông như thế nào?
 
 Sau vòng 1, cuốn sổ ghi nhớ có dạng:
@@ -191,8 +239,9 @@ Model không tự nhớ gì cả. Mỗi vòng, ta gửi lại **toàn bộ** lis
 2. `agent.py`, phần 1: `call_ollama`, gọi model.
 3. `agent.py`, phần 2: `run_agent`, **phần quan trọng nhất**.
 4. `agent.py`, phần 3 và 4: kết nối MCP, rồi `main` ghép mọi thứ lại.
-5. `demo.py`: các kịch bản demo và model giả.
-6. `web.py` và `ui.html`: giao diện web (đọc sau cùng).
+5. `rag.py`: tìm tài liệu.
+6. `demo.py`: các kịch bản demo và model giả.
+7. `web.py` và `ui.html`: giao diện web (đọc sau cùng).
 
 `async` / `await` xuất hiện vì thư viện MCP yêu cầu. Cứ hiểu `await` là "đợi việc này làm xong rồi chạy tiếp".
 
@@ -202,7 +251,8 @@ Model không tự nhớ gì cả. Mỗi vòng, ta gửi lại **toàn bộ** lis
 2. Đặt `MAX_STEPS = 2`, chạy demo số 1 và xem chuyện gì xảy ra.
 3. Thêm tool `cancel_order(order_id)` vào `server.py`: xóa đơn và cộng lại tồn kho. Không cần sửa `agent.py`, agent tự thấy tool mới. Sau đó thêm một demo cho nó trong `demo.py`.
 4. Thêm `print(messages)` trong `run_agent` để xem cuốn sổ dài dần ra.
-5. Sửa mô tả của `check_stock` thành câu mơ hồ, xem model thật chọn tool kém đi thế nào.
+5. Thêm một file vào `docs/` (ví dụ chương trình khuyến mãi) rồi chạy `python rag.py` để xem có tìm ra không.
+6. Sửa mô tả của `check_stock` thành câu mơ hồ, xem model thật chọn tool kém đi thế nào.
 
 ## Lỗi hay gặp
 
