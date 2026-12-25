@@ -60,6 +60,7 @@ Chương trình hiện danh sách câu hỏi, bạn gõ số để chọn:
 | 8 | Đổi trả trong mấy ngày? | **RAG**, không cần tool |
 | 9 | Phí ship ngoại tỉnh | RAG |
 | 10 | Áo polo và đổi trả | RAG **và** tool cùng lúc |
+| 11 | Xu hướng mùa đông | Tìm trên **mạng** (cần `pip install ddgs`) |
 
 Các kịch bản nằm trong `demo.py`.
 
@@ -239,6 +240,42 @@ Tạo file `.md` mới trong `docs/`: dòng đầu là tiêu đề (`# ...`), c�
 
 Lấy nhầm hoặc bỏ sót đoạn thì chỉnh `MIN_WORD_SCORE` (hoặc `MIN_EMBEDDING_SCORE`).
 
+## Tìm trên mạng khi `docs/` không có
+
+Tool `search_web` trong `server.py` dùng thư viện `ddgs` để tìm trên internet (miễn phí, không cần tài khoản). Cài thêm:
+
+```powershell
+pip install ddgs
+```
+
+Phần chính chỉ có mấy dòng:
+
+```python
+@mcp.tool()
+def search_web(query: str) -> dict:
+    """Tìm trên mạng kiến thức chung như xu hướng... Chỉ dùng khi tài liệu của cửa hàng không có."""
+    rows = DDGS(timeout=10).text(query, max_results=3)
+    ...
+```
+
+Agent chọn nguồn thông tin như sau:
+
+```text
+Câu hỏi
+  ├─ Giá, tồn kho, đơn hàng            -> tool đọc db.json
+  ├─ Đổi trả, giao hàng, cửa hàng...   -> RAG đọc docs/
+  └─ Kiến thức chung, docs/ không có   -> tool search_web
+```
+
+**Ai quyết định "docs không có"?** RAG chạy trước. Nếu không tìm ra đoạn nào phù hợp, model không nhận được tài liệu, và lời dặn trong `SYSTEM_PROMPT` cùng mô tả của tool bảo nó gọi `search_web`. Vì vậy cần model biết gọi tool.
+
+Lưu ý:
+
+- Câu tìm kiếm được gửi ra internet, đừng để tên hay số điện thoại khách trong đó.
+- Nội dung trên mạng có thể sai, nên agent được dặn ghi kèm link nguồn.
+- `ddgs` không phải dịch vụ chính thức, tìm quá nhiều lần liên tục có thể bị chặn tạm thời.
+- Chính sách của cửa hàng thì không tìm trên mạng, tránh trả lời theo chính sách của shop khác.
+
 ## `messages` trông như thế nào?
 
 Sau vòng 1, cuốn sổ ghi nhớ có dạng:
@@ -272,7 +309,7 @@ Model không tự nhớ gì cả. Mỗi vòng, ta gửi lại **toàn bộ** lis
 2. Đặt `MAX_STEPS = 2`, chạy demo số 1 và xem chuyện gì xảy ra.
 3. Thêm tool `cancel_order(order_id)` vào `server.py`: xóa đơn và cộng lại tồn kho. Không cần sửa `agent.py`, agent tự thấy tool mới. Sau đó thêm một demo cho nó trong `demo.py`.
 4. Thêm `print(messages)` trong `run_agent` để xem cuốn sổ dài dần ra.
-5. Thêm một file vào `docs/` (ví dụ chương trình khuyến mãi) rồi chạy `python rag.py` để xem có tìm ra không.
+5. Thêm một file vào `docs/` (ví dụ gợi ý phối đồ theo mùa) rồi chạy `python rag.py` để xem có tìm ra không.
 6. Sửa mô tả của `check_stock` thành câu mơ hồ, xem model thật chọn tool kém đi thế nào.
 
 ## Lỗi hay gặp
@@ -286,4 +323,5 @@ Model không tự nhớ gì cả. Mỗi vòng, ta gửi lại **toàn bộ** lis
 | `address already in use` / `only one usage of each socket address` | Cổng 8000 đang bận: tắt bản `web.py` cũ bằng `Ctrl+C` |
 | Chờ rất lâu không có chữ | Xem Ollama có đang tải model hay bận không: `ollama ps`. Quá `TIMEOUT` giây không có chữ nào thì agent tự báo lỗi |
 | Trả lời sai, bịa sản phẩm | Model không gọi tool, xem mục "Chọn model nào?" |
+| `No module named 'ddgs'` | `pip install ddgs` (chỉ cần cho tool tìm trên mạng) |
 | `does not support tools` | Đổi sang model hỗ trợ tool |

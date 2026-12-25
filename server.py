@@ -98,7 +98,25 @@ def get_order(order_id: int) -> dict:
     return order
 
 
-# ---------- 3. Tool GHI vào database ----------
+# ---------- 3. Tool tìm trên MẠNG ----------
+
+@mcp.tool()
+def search_web(query: str) -> dict:
+    """Tìm trên mạng kiến thức chung như xu hướng, thời tiết, cách phối đồ. Chỉ dùng khi tài liệu của cửa hàng không có. Không dùng để tìm giá, tồn kho hay chính sách của cửa hàng."""
+    try:
+        from ddgs import DDGS  # import ở đây để chưa cài ddgs thì các tool khác vẫn chạy
+
+        rows = DDGS(timeout=10).text(query, max_results=3)
+    except Exception as error:  # ví dụ: chưa cài ddgs, mất mạng, bị chặn
+        return {"error": f"Không tìm được trên mạng: {error}"}
+
+    found = []
+    for row in rows:
+        found.append({"title": row["title"], "text": row["body"], "link": row["href"]})
+    return {"results": found}
+
+
+# ---------- 4. Tool GHI vào database ----------
 
 @mcp.tool()
 def create_order(customer: str, product_id: int, size: str, quantity: int) -> dict:

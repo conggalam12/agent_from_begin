@@ -58,6 +58,13 @@ def answer_old_order(results):
     )
 
 
+def answer_web(results):
+    lines = []
+    for row in results[0]["results"]:
+        lines.append(f"- {row['title']}\n  {row['link']}")
+    return "Tài liệu cửa hàng không có, mình tìm được trên mạng:\n" + "\n".join(lines)
+
+
 # Với demo có "use_docs", phần tử cuối của results là đoạn tài liệu RAG tìm được.
 
 def answer_from_docs(results):
@@ -146,6 +153,12 @@ DEMOS = [
         ],
         "use_docs": True,
         "answer": answer_stock_and_docs,
+    },
+    {
+        # Demo MẠNG: docs/ không có nên tìm trên internet. Cần có mạng và: pip install ddgs
+        "question": "Xu hướng thời trang mùa đông năm nay là gì?",
+        "steps": [("search_web", {"query": "xu hướng thời trang mùa đông năm nay"})],
+        "answer": answer_web,
     },
 ]
 
