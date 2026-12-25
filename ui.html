@@ -52,7 +52,13 @@
   #main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   header { display: flex; align-items: center; gap: 8px; padding: 12px 16px; }
   #menu { display: none; font-size: 20px; padding: 0 8px; }
-  #model { font-weight: 600; }
+  #model {
+    max-width: 100%; padding: 6px 10px; border: 1px solid transparent; border-radius: 10px;
+    background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer;
+  }
+  #model:hover:enabled { background: var(--card); border-color: var(--line); }
+  #model:disabled { cursor: default; opacity: 1; }
+  #model option { background: var(--card); color: var(--text); }
   #messages { flex: 1; overflow-y: auto; padding: 16px; }
   .column { max-width: 760px; margin: 0 auto; }
 
@@ -65,6 +71,8 @@
   .assistant code { padding: 1px 5px; background: #c5dcf3; border-radius: 5px; font-size: 14px; }
 
   .error { margin-bottom: 24px; color: var(--error); overflow-wrap: anywhere; }
+
+  .assistant:empty, .thought:empty { display: none; }
 
   /* Khung suy nghĩ */
   details { margin-bottom: 10px; color: var(--muted); font-size: 14px; }
@@ -135,7 +143,7 @@
 <main id="main">
   <header>
     <button id="menu" aria-label="Mở danh sách trò chuyện">☰</button>
-    <span id="model"></span>
+    <select id="model" aria-label="Chọn model"></select>
   </header>
   <div id="messages" aria-live="polite"></div>
   <form id="form">
@@ -150,8 +158,9 @@
 const $ = (id) => document.getElementById(id);
 
 // ---------- 1. Dữ liệu ----------
-// Mỗi cuộc trò chuyện: { id, messages, seconds }. Lưu trong trình duyệt nên tải lại trang không mất.
+// Mỗi cuộc trò chuyện: { id, messages, seconds, models }. Lưu trong trình duyệt nên tải lại trang không mất.
 // seconds: thời gian suy nghĩ, ví dụ { 0: 4 } nghĩa là câu hỏi ở vị trí 0 mất 4 giây.
+// models: model đã trả lời, ví dụ { 0: "qwen3:14b" }. Nhờ vậy so sánh được các model với nhau.
 let chats = JSON.parse(localStorage.getItem("chats") || "[]");
 let current = chats[0] || newChat();
 let waiting = false;   // đang chờ agent trả lời?
@@ -160,7 +169,7 @@ let errorText = "";
 let suggestions = ["Áo sơ mi size L còn không?", "Có những loại áo nào?", "Mua 2 quần jean size 30 hết bao nhiêu?", "Đổi trả trong mấy ngày?"];
 
 function newChat() {
-  return { id: Date.now(), messages: [], seconds: {} };
+  return { id: Date.now(), messages: [], seconds: {}, models: {} };
 }
 
 function save() {
@@ -218,9 +227,10 @@ function thinkingLabel() {
   return `Đang suy nghĩ · ${secondsPassed()} giây`;
 }
 
-// Tiêu đề khi đã xong, ví dụ "Đã suy nghĩ 4 giây · dùng 3 tool"
-function finishedLabel(seconds, toolCount, readDocs) {
+// Tiêu đề khi đã xong, ví dụ "qwen3:14b · Đã suy nghĩ 4 giây · dùng 3 tool"
+function finishedLabel(model, seconds, toolCount, readDocs) {
   const parts = [];
+  if (model) parts.push(model);
   if (seconds !== undefined) parts.push(`Đã suy nghĩ ${seconds} giây`);
   if (readDocs) parts.push("đọc tài liệu");
   if (toolCount) parts.push(`dùng ${toolCount} tool`);
@@ -228,7 +238,7 @@ function finishedLabel(seconds, toolCount, readDocs) {
 }
 
 // Vẽ khung suy nghĩ của một câu hỏi. running: agent còn đang làm câu này.
-function addThinking(column, messages, seconds, running, newFrom) {
+function addThinking(column, messages, model, seconds, running, newFrom) {
   const box = add(column, "details");
   const summary = add(box, "summary");
   let toolCount = 0;
@@ -245,7 +255,7 @@ function addThinking(column, messages, seconds, running, newFrom) {
         step.append(" " + (text || ""));
       }
     }
-    if (message.thinking) add(box, "div", "thought" + isNew, message.thinking);
+    if (message.thinking) add(box, "div", "thought", message.thinking);
     for (const call of message.tool_calls || []) {
       toolCount += 1;
       const step = add(box, "div", "step" + isNew);
@@ -257,11 +267,12 @@ function addThinking(column, messages, seconds, running, newFrom) {
 
   if (running) {
     box.open = true;
+    add(box, "div", "thought").id = "live-thinking";  // chữ model đang nghĩ dở
     summary.id = "thinking";
     summary.className = "shimmer";
     summary.textContent = thinkingLabel();
   } else {
-    summary.textContent = finishedLabel(seconds, toolCount, readDocs);
+    summary.textContent = finishedLabel(model, seconds, toolCount, readDocs);
     if (!summary.textContent) box.remove();  // chat cũ, không có gì để hiện
   }
 }
@@ -291,12 +302,14 @@ function drawMessages(newFrom = Infinity) {
     const replies = messages.slice(start + 1, end);
     const running = waiting && end === messages.length;
     const seconds = (current.seconds || {})[start];
+    const model = (current.models || {})[start];
 
     add(column, "div", "user", messages[start].content);
-    addThinking(column, replies, seconds, running, newFrom - start - 1);
+    addThinking(column, replies, model, seconds, running, newFrom - start - 1);
     for (const message of replies) {
       if (message.role === "assistant" && message.content) addAnswer(column, message.content);
     }
+    if (running) add(column, "div", "assistant").id = "live-content";  // câu trả lời đang viết dở
     start = end;
   }
 
@@ -304,10 +317,20 @@ function drawMessages(newFrom = Infinity) {
   $("messages").scrollTop = $("messages").scrollHeight;
 }
 
+// Cập nhật chữ model đang viết. Chỉ thay chữ, không vẽ lại cả trang, nên hiệu ứng không bị giật.
+function drawLive(live) {
+  const box = $("messages");
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  $("live-thinking").textContent = live.thinking;
+  $("live-content").textContent = live.content.trim();
+  if (atBottom) box.scrollTop = box.scrollHeight;  // người dùng đang cuộn lên đọc thì để yên
+}
+
 function draw() {
   drawSidebar();
   drawMessages();
   $("new-chat").disabled = waiting;
+  $("model").disabled = waiting || $("model").options.length < 2;
   $("send").disabled = waiting || !$("input").value.trim();
 }
 
@@ -324,6 +347,7 @@ async function send(text) {
   text = text.trim();
   if (!text || waiting) return;
 
+  const model = $("model").value;
   const position = current.messages.length;  // vị trí của câu hỏi này
   current.messages.push({ role: "user", content: text });
   if (!chats.includes(current)) chats.unshift(current);
@@ -340,7 +364,7 @@ async function send(text) {
     const response = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: current.messages }),  // gửi TOÀN BỘ lịch sử
+      body: JSON.stringify({ messages: current.messages, model: model }),  // gửi TOÀN BỘ lịch sử
     });
     if (!response.ok) throw new Error("máy chủ báo lỗi " + response.status);
 
@@ -354,16 +378,21 @@ async function send(text) {
       const lines = buffer.split("\n");
       buffer = lines.pop();  // dòng cuối có thể chưa nhận đủ, để dành lần sau
 
-      const newFrom = current.messages.length;
       for (const line of lines) {
         const message = JSON.parse(line);
         if (message.error) throw new Error(message.error);
-        current.messages.push(message);
+        if (message.live) {
+          drawLive(message.live);
+        } else {
+          current.messages.push(message);
+          drawMessages(current.messages.length - 1);
+        }
       }
-      drawMessages(newFrom);
     }
     if (!current.seconds) current.seconds = {};
     current.seconds[position] = secondsPassed();
+    if (!current.models) current.models = {};
+    current.models[position] = model;
     save();
   } catch (error) {
     // Bỏ câu hỏi bị lỗi (và các bước dở dang) khỏi lịch sử, trả chữ về ô nhập để gửi lại
@@ -399,16 +428,21 @@ $("input").onkeydown = (event) => {
     send($("input").value);
   }
 };
+$("model").onchange = () => localStorage.setItem("model", $("model").value);
 $("new-chat").onclick = () => openChat(newChat());
 $("menu").onclick = (event) => { event.stopPropagation(); document.body.classList.add("show-sidebar"); };
 $("main").onclick = () => document.body.classList.remove("show-sidebar");
 
 fetch("/info").then((response) => response.json()).then((info) => {
-  $("model").textContent = info.model;
-  if (info.questions) {  // model giả chỉ trả lời được các câu trong demo.py
-    suggestions = info.questions;
-    draw();
-  }
+  for (const name of info.models) add($("model"), "option", "", name);
+
+  // Ưu tiên: model bạn chọn lần trước -> model mặc định trong agent.py -> model đầu danh sách
+  const saved = localStorage.getItem("model");
+  if (info.models.includes(saved)) $("model").value = saved;
+  else if (info.models.includes(info.default)) $("model").value = info.default;
+
+  if (info.questions) suggestions = info.questions;  // model giả chỉ trả lời được các câu trong demo.py
+  draw();
 });
 
 draw();

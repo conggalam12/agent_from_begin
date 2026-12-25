@@ -160,8 +160,8 @@ def get_questions():
 
 # ---------- 3. Model giả ----------
 
-def call_fake_model(messages, tools):
-    """Giống call_ollama: nhận (messages, tools), trả về 1 tin nhắn."""
+def call_fake_model(messages, tools, live, model):
+    """Giống call_ollama: nhận (messages, tools, live, model), trả về 1 tin nhắn."""
     time.sleep(THINK_SECONDS)
 
     # Lấy câu hỏi mới nhất, tài liệu RAG và kết quả các tool đã chạy cho câu hỏi đó

@@ -81,6 +81,27 @@ Gõ câu hỏi, ví dụ `Áo sơ mi size L còn không?`. Nhấn Enter khi đ�
 
 **Máy yếu?** Tải model nhỏ hơn (`ollama pull llama3.2`), rồi sửa dòng `MODEL = ...` ở đầu `agent.py`. Model nhỏ hay chọn sai tool hơn. Model phải [hỗ trợ tool](https://ollama.com/search?c=tools).
 
+### Chọn model nào?
+
+Agent cần model **biết gọi tool**. Không phải model nào ghi "tools" cũng gọi tốt:
+
+| Model | Nhận xét |
+|---|---|
+| `deepseek-r1:14b` | Suy luận dài, nhưng khi thử với dự án này **không gọi tool lần nào** và tự bịa sản phẩm |
+| `qwen3:14b` | Nên thử: vừa suy luận vừa được thiết kế để gọi tool |
+| `qwen2.5:7b` | Nhẹ hơn, không có phần suy luận |
+
+**Thêm model mới:** chạy `ollama pull <tên model>` trên máy chạy Ollama.
+
+**Chuyển model khi đang chạy** (không cần sửa code hay khởi động lại):
+
+- Trên web: chọn ở menu phía trên khung chat. Vừa `pull` model mới thì tải lại trang để thấy nó. Mỗi câu trả lời ghi tên model đã dùng, nên bạn hỏi cùng một câu với hai model để so sánh.
+- Trong terminal: gõ `/model` rồi chọn số.
+
+Danh sách chỉ hiện các model mà Ollama ghi là biết gọi tool. Model dùng lúc đầu là dòng `MODEL` trong `agent.py`.
+
+Cách kiểm tra: hỏi "Áo polo size L còn không?". Khung suy nghĩ phải ghi "dùng ... tool". Nếu không có thì câu trả lời không dựa trên `db.json`.
+
 ### Bước 5: Chat bằng giao diện web
 
 ```powershell
@@ -97,7 +118,7 @@ ui.html (trình duyệt)  --câu hỏi + lịch sử-->  web.py  -->  run_agent 
 - `web.py` chỉ là "người đưa thư", vòng lặp agent vẫn là hàm `run_agent`.
 - Khi agent đang làm, bạn thấy "Đang suy nghĩ" kèm số giây và từng tool được gọi. Làm xong, khung này thu gọn lại, bấm vào để xem lại.
 - `web.py` gửi mỗi tin nhắn mới về ngay khi có, nên giao diện hiện được từng bước thật của agent.
-- Model có khả năng suy luận (ví dụ `qwen3`) thì phần suy nghĩ của nó cũng hiện trong khung này.
+- Model có khả năng suy luận (ví dụ `qwen3`, `deepseek-r1`) thì phần suy nghĩ hiện ra từng chữ trong khung này, câu trả lời cũng vậy.
 - Model giả nghỉ 1 giây mỗi vòng cho dễ nhìn, sửa `THINK_SECONDS` trong `demo.py` nếu muốn nhanh hơn.
 - Lịch sử chat lưu trong trình duyệt của bạn.
 - Muốn đổi màu, sửa các dòng `--bg`, `--sidebar`, `--primary` ở đầu `ui.html`.
@@ -263,4 +284,6 @@ Model không tự nhớ gì cả. Mỗi vòng, ta gửi lại **toàn bộ** lis
 | `Failed to connect to Ollama` | Mở ứng dụng Ollama |
 | `model ... not found` | `ollama pull <tên model>` |
 | `address already in use` / `only one usage of each socket address` | Cổng 8000 đang bận: tắt bản `web.py` cũ bằng `Ctrl+C` |
+| Chờ rất lâu không có chữ | Xem Ollama có đang tải model hay bận không: `ollama ps`. Quá `TIMEOUT` giây không có chữ nào thì agent tự báo lỗi |
+| Trả lời sai, bịa sản phẩm | Model không gọi tool, xem mục "Chọn model nào?" |
 | `does not support tools` | Đổi sang model hỗ trợ tool |
