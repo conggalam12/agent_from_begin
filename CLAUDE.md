@@ -39,7 +39,8 @@ Bỏ `--demo` để dùng model thật (cần mở Ollama và đã `ollama pull`
 - Chỉ `server.py` được đọc/ghi `db.json`. Tool nào ghi thì phải kiểm tra tham số trước, có lỗi thì trả về `{"error": ...}`.
 - Demo số 5 ghi thật vào `db.json`. Chạy thử xong thì khôi phục file.
 - Số liệu (giá, tồn kho, đơn hàng) lấy bằng tool. Kiến thức dạng văn bản để trong `docs/` cho RAG, không viết vào code hay prompt.
-- `search_web` chỉ dành cho kiến thức chung mà `docs/` không có, không dùng cho giá hay chính sách cửa hàng.
+- `search_tavily` và `search_web` chỉ dành cho kiến thức chung mà `docs/` không có, không dùng cho giá hay chính sách cửa hàng.
+- API key của Tavily nằm trong `.env` (`TAVILY_API_KEY=...`), `server.py` đọc bằng `read_env`. Không in ra hay chép key này vào code, log, câu trả lời.
 - RAG chạy một lần ở đầu `run_agent`, thêm một tin nhắn `system` ngay sau câu hỏi.
 - Hàm gọi model nhận `(messages, tools, live, model)`. `model` là tên model người dùng đang chọn, không dùng thẳng `MODEL` (chỉ là mặc định). `live` chứa chữ đang viết dở để web hiện ngay, đặt `live["stop"] = True` để dừng.
 - Tin nhắn dùng định dạng của Ollama (`role`, `content`, `tool_calls`, `tool_name`).

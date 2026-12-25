@@ -61,6 +61,7 @@ Chương trình hiện danh sách câu hỏi, bạn gõ số để chọn:
 | 9 | Phí ship ngoại tỉnh | RAG |
 | 10 | Áo polo và đổi trả | RAG **và** tool cùng lúc |
 | 11 | Xu hướng mùa đông | Tìm trên **mạng** (cần `pip install ddgs`) |
+| 12 | Màu sắc thịnh hành | Tìm trên mạng bằng **Tavily** (cần API key) |
 
 Các kịch bản nằm trong `demo.py`.
 
@@ -123,6 +124,7 @@ ui.html (trình duyệt)  --câu hỏi + lịch sử-->  web.py  -->  run_agent 
 - Model giả nghỉ 1 giây mỗi vòng cho dễ nhìn, sửa `THINK_SECONDS` trong `demo.py` nếu muốn nhanh hơn.
 - Lịch sử chat lưu trong trình duyệt của bạn.
 - Muốn đổi màu, sửa các dòng `--bg`, `--sidebar`, `--primary` ở đầu `ui.html`.
+- Menu ở góc trên bên phải để đổi hiệu ứng nền: tuyết, hoa anh đào, lá thu, mưa, bong bóng, sao, hoặc tắt. Trình duyệt nhớ lựa chọn của bạn. Muốn đổi số hạt, tốc độ hay thêm hiệu ứng, sửa `EFFECTS` trong `ui.html`.
 
 ## Khi chạy thì chuyện gì xảy ra?
 
@@ -264,10 +266,25 @@ Agent chọn nguồn thông tin như sau:
 Câu hỏi
   ├─ Giá, tồn kho, đơn hàng            -> tool đọc db.json
   ├─ Đổi trả, giao hàng, cửa hàng...   -> RAG đọc docs/
-  └─ Kiến thức chung, docs/ không có   -> tool search_web
+  └─ Kiến thức chung, docs/ không có   -> tool search_tavily, lỗi thì search_web
 ```
 
-**Ai quyết định "docs không có"?** RAG chạy trước. Nếu không tìm ra đoạn nào phù hợp, model không nhận được tài liệu, và lời dặn trong `SYSTEM_PROMPT` cùng mô tả của tool bảo nó gọi `search_web`. Vì vậy cần model biết gọi tool.
+### Thêm Tavily (có API key)
+
+Tool `search_tavily` cũng tìm trên mạng, nhưng dùng dịch vụ [Tavily](https://tavily.com) làm riêng cho AI agent. Miễn phí 1.000 credit mỗi tháng, mỗi lần tìm tốn 1 credit. Không phải cài thêm thư viện.
+
+1. Đăng ký ở [app.tavily.com](https://app.tavily.com) và chép API key (bắt đầu bằng `tvly-`).
+2. Mở file `.env` (cùng thư mục với `server.py`, chưa có thì tạo mới), thêm dòng dưới đây rồi lưu lại. Không cần chạy lại agent.
+
+   ```text
+   TAVILY_API_KEY=key-của-bạn
+   ```
+
+3. Chạy demo số 12.
+
+Đừng ghi key vào code, và đừng gửi `.env` cho người khác hay đưa lên GitHub. Chưa có key thì tool báo lỗi và model được dặn chuyển sang `search_web`.
+
+**Ai quyết định "docs không có"?** RAG chạy trước. Nếu không tìm ra đoạn nào phù hợp, model không nhận được tài liệu, và lời dặn trong `SYSTEM_PROMPT` cùng mô tả của tool bảo nó tìm trên mạng. Vì vậy cần model biết gọi tool.
 
 Lưu ý:
 
@@ -323,5 +340,8 @@ Model không tự nhớ gì cả. Mỗi vòng, ta gửi lại **toàn bộ** lis
 | `address already in use` / `only one usage of each socket address` | Cổng 8000 đang bận: tắt bản `web.py` cũ bằng `Ctrl+C` |
 | Chờ rất lâu không có chữ | Xem Ollama có đang tải model hay bận không: `ollama ps`. Quá `TIMEOUT` giây không có chữ nào thì agent tự báo lỗi |
 | Trả lời sai, bịa sản phẩm | Model không gọi tool, xem mục "Chọn model nào?" |
+| `Chưa có API key` | Thêm dòng `TAVILY_API_KEY=...` vào `.env` rồi lưu lại |
+| `Tavily không tìm được: HTTP Error 401` | Key sai, chép lại từ trang của Tavily |
+| `Tavily không tìm được: HTTP Error 429` hoặc `432` | Tìm quá nhanh hoặc đã hết lượt của gói |
 | `No module named 'ddgs'` | `pip install ddgs` (chỉ cần cho tool tìm trên mạng) |
 | `does not support tools` | Đổi sang model hỗ trợ tool |

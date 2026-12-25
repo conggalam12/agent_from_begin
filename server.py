@@ -3,6 +3,7 @@
 Bạn không cần tự chạy file này, agent.py sẽ tự chạy nó.
 """
 import json
+import urllib.request
 from pathlib import Path
 
 from mcp.server import MCPServer
@@ -10,6 +11,7 @@ from mcp.server import MCPServer
 mcp = MCPServer("mini-shop")
 
 DB_FILE = Path(__file__).with_name("db.json")
+ENV_FILE = Path(__file__).with_name(".env")  # chứa API key, mỗi dòng dạng TÊN=giá_trị
 
 
 # ---------- 1. Đọc và ghi database ----------
@@ -100,6 +102,16 @@ def get_order(order_id: int) -> dict:
 
 # ---------- 3. Tool tìm trên MẠNG ----------
 
+def read_env(name):
+    """Đọc một giá trị trong file .env, ví dụ read_env("TAVILY_API_KEY"). Không có thì trả về chuỗi rỗng."""
+    if ENV_FILE.exists():
+        for line in ENV_FILE.read_text(encoding="utf-8-sig").splitlines():
+            key, _, value = line.partition("=")
+            if key.strip() == name:
+                return value.strip().strip("\"'")
+    return ""
+
+
 @mcp.tool()
 def search_web(query: str) -> dict:
     """Tìm trên mạng kiến thức chung như xu hướng, thời tiết, cách phối đồ. Chỉ dùng khi tài liệu của cửa hàng không có. Không dùng để tìm giá, tồn kho hay chính sách của cửa hàng."""
@@ -113,6 +125,31 @@ def search_web(query: str) -> dict:
     found = []
     for row in rows:
         found.append({"title": row["title"], "text": row["body"], "link": row["href"]})
+    return {"results": found}
+
+
+@mcp.tool()
+def search_tavily(query: str) -> dict:
+    """Tìm trên mạng bằng Tavily, kết quả chi tiết hơn search_web. Dùng cho kiến thức chung mà tài liệu của cửa hàng không có. Nếu báo lỗi thì chuyển sang search_web. Không dùng để tìm giá, tồn kho hay chính sách của cửa hàng."""
+    api_key = read_env("TAVILY_API_KEY")
+    if not api_key:
+        return {"error": "Chưa có API key, hãy thêm dòng TAVILY_API_KEY=... vào file .env"}
+
+    # Gọi API bằng urllib có sẵn trong Python, không cần cài thêm thư viện
+    request = urllib.request.Request(
+        "https://api.tavily.com/search",
+        data=json.dumps({"query": query, "max_results": 3}).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            rows = json.loads(response.read())["results"]
+    except Exception as error:  # ví dụ: sai key, hết lượt miễn phí, mất mạng
+        return {"error": f"Tavily không tìm được: {error}"}
+
+    found = []
+    for row in rows:
+        found.append({"title": row["title"], "text": row["content"], "link": row["url"]})
     return {"results": found}
 
 

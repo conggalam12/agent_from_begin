@@ -160,6 +160,12 @@ DEMOS = [
         "steps": [("search_web", {"query": "xu hướng thời trang mùa đông năm nay"})],
         "answer": answer_web,
     },
+    {
+        # Demo TAVILY: cũng tìm trên mạng. Cần có mạng và TAVILY_API_KEY trong .env
+        "question": "Màu sắc nào đang thịnh hành trong thời trang?",
+        "steps": [("search_tavily", {"query": "màu sắc thịnh hành trong thời trang năm nay"})],
+        "answer": answer_web,
+    },
 ]
 
 
